@@ -1,89 +1,162 @@
-name: Construire LUDO APK
+name: Build LUDO Android and Windows
 
 on:
   workflow_dispatch:
   push:
     branches:
       - main
-      - master
-
-permissions:
-  contents: read
 
 jobs:
   build-android:
+    name: Build Android APK
     runs-on: ubuntu-latest
 
     steps:
-      - name: Télécharger le dépôt
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Installer Node.js 22
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
 
-      - name: Installer Java 21
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
 
-      - name: Installer Android SDK
-        uses: android-actions/setup-android@v4
+      - name: Install Android SDK
+        uses: android-actions/setup-android@v3
 
-      - name: Installer les outils Android
+      - name: Prepare project
         run: |
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          mkdir -p www
+          cp LUDO_mode_5_minutes_points.html www/index.html
+          cp icon.png www/icon.png
+          cp splash.png www/splash.png
 
-      - name: Vérifier les fichiers HTML et images
+      - name: Install Capacitor
         run: |
-          test -f index.html || { echo "ERREUR : index.html est absent de la racine."; exit 1; }
-          test -f icon.png || { echo "ERREUR : icon.png est absent de la racine."; exit 1; }
-          test -f splash.png || { echo "ERREUR : splash.png est absent de la racine."; exit 1; }
-
-      - name: Préparer le projet Capacitor depuis les fichiers à la racine
-        run: |
-          mkdir -p www assets
-          cp index.html www/index.html
-          cp icon.png assets/icon.png
-          cp splash.png assets/splash.png
-
           npm init -y
           npm install @capacitor/core @capacitor/cli @capacitor/android
-          npm install --save-dev @capacitor/assets
+          npx cap init LUDO com.israelzongwe.ludo --web-dir=www
 
-          cat > capacitor.config.json <<'EOF'
-          {
-            "appId": "com.kibwezongwe.ludo",
-            "appName": "LUDO",
-            "webDir": "www",
-            "bundledWebRuntime": false,
-            "android": {
-              "backgroundColor": "#17213d"
-            }
-          }
-          EOF
+      - name: Create Android project
+        run: |
+          npx cap add android
+          npx cap sync android
 
-      - name: Créer le projet Android
-        run: npx cap add android
+      - name: Generate Android icon and splash
+        run: |
+          npm install @capacitor/assets --save-dev
+          mkdir -p assets
+          cp icon.png assets/icon.png
+          cp splash.png assets/splash.png
+          npx capacitor-assets generate --android
 
-      - name: Générer les icônes et le splash Android
-        run: npx capacitor-assets generate --android
-
-      - name: Synchroniser les fichiers web et les ressources Android
+      - name: Sync Android assets
         run: npx cap sync android
 
-      - name: Construire l'APK
+      - name: Build APK
         run: |
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: Publier l'APK à télécharger
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: LUDO-Android-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 30
+
+  build-windows:
+    name: Build Windows EXE
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          path: .
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Prepare Windows project
+        run: |
+          Copy-Item LUDO_mode_5_minutes_points.html index.html
+
+      - name: Install Electron
+        run: |
+          npm init -y
+          npm install electron electron-builder --save-dev
+
+      - name: Create Electron main file
+        run: |
+          @"
+          const { app, BrowserWindow } = require('electron');
+          const path = require('path');
+
+          function createWindow() {
+            const win = new BrowserWindow({
+              width: 1000,
+              height: 900,
+              title: 'LUDO',
+              icon: path.join(__dirname, 'icon.ico'),
+              autoHideMenuBar: true,
+              webPreferences: {
+                nodeIntegration: false,
+                contextIsolation: true
+              }
+            });
+
+            win.loadFile('index.html');
+          }
+
+          app.whenReady().then(createWindow);
+
+          app.on('window-all-closed', () => {
+            if (process.platform !== 'darwin') app.quit();
+          });
+          "@ | Set-Content main.js
+
+      - name: Configure Electron Builder
+        run: |
+          @"
+          {
+            "name": "ludo",
+            "version": "1.0.0",
+            "description": "Jeu LUDO",
+            "main": "main.js",
+            "scripts": {
+              "start": "electron .",
+              "build": "electron-builder --win"
+            },
+            "build": {
+              "appId": "com.israelzongwe.ludo",
+              "productName": "LUDO",
+              "win": {
+                "target": "nsis",
+                "icon": "icon.ico"
+              },
+              "files": [
+                "main.js",
+                "index.html",
+                "icon.png",
+                "splash.png"
+              ]
+            }
+          }
+          "@ | Set-Content package.json
+
+      - name: Build Windows EXE
+        run: npx electron-builder --win
+
+      - name: Upload Windows EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: LUDO-Windows-EXE
+          path: dist/*.exe
