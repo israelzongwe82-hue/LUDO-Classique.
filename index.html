@@ -280,7 +280,18 @@ function pauseGame(){openModal('Pause','La partie est mise en pause.','Reprendre
 function confirmExit(){openModal('Quitter la partie ?','La partie en cours ne sera pas sauvegardée.','Continuer','Quitter',()=>{closeModal();clearDiceNodes();game=null;showPage('homePage');});}
 function openModal(title,text,main,alt,altAction){document.getElementById('modalTitle').textContent=title;document.getElementById('modalText').textContent=text;document.getElementById('modalMain').textContent=main;document.getElementById('modalAlt').textContent=alt;document.getElementById('modalAlt').onclick=altAction||closeModal;document.getElementById('modal').classList.add('show');}
 function closeModal(){document.getElementById('modal').classList.remove('show');}
-window.addEventListener('keydown',e=>{if(e.key==='Escape'||e.key==='Backspace'){e.preventDefault();goBack();}});
+window.addEventListener('keydown',e=>{
+  const el=e.target;
+  const editingText=el&&(el.isContentEditable||
+    el.matches('input:not([type]),input[type="text"],input[type="search"],input[type="email"],input[type="tel"],input[type="url"],input[type="password"],textarea'));
+  // Backspace doit effacer le texte dans les champs de saisie.
+  // Il ne sert à revenir à la page précédente que hors d'un champ éditable.
+  if(e.key==='Backspace'&&editingText)return;
+  if(e.key==='Escape'||e.key==='Backspace'){
+    e.preventDefault();
+    goBack();
+  }
+});
 window.addEventListener('popstate',()=>{goBack();history.pushState({ludo:true},'','#ludo');});history.pushState({ludo:true},'','#ludo');
 settingsLoad();settingsFill();
 </script>
