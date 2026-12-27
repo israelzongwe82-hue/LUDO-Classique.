@@ -1,0 +1,85 @@
+name: Build LUDO Android and Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build-android:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Install Capacitor
+        run: |
+          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npx cap init LUDO com.israelzongwe.ludo --web-dir=www
+
+      - name: Copy web files
+        run: |
+          mkdir -p www
+          cp LUDO_mode_5_minutes_points.html www/index.html
+
+      - name: Add icon and splash
+        run: |
+          mkdir -p www/assets
+          cp icon.png www/icon.png
+          cp splash.png www/splash.png
+
+      - name: Configure Android
+        run: |
+          npx cap add android
+          npx cap sync android
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Build APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: LUDO-Android-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+
+  build-windows:
+    name: Build Windows EXE
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Electron
+        run: npm install electron electron-builder --save-dev
+
+      - name: Build Windows App
+        run: npx electron-builder --win
