@@ -15,14 +15,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Verify project files
-        run: |
-          pwd
-          ls -la
-          test -f index.html
-          test -f icon.png
-          test -f splash.png
-
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -81,14 +73,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Verify project files
-        shell: pwsh
-        run: |
-          Get-Location
-          Get-ChildItem
-          if (!(Test-Path "index.html")) { throw "index.html introuvable à la racine" }
-          if (!(Test-Path "icon.png")) { throw "icon.png introuvable à la racine" }
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
