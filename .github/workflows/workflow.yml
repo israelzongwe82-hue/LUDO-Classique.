@@ -65,13 +65,13 @@ jobs:
           }
           EOF
 
-      - name: Générer les icônes et le splash Android
-        run: npx capacitor-assets generate --android
-
       - name: Créer le projet Android
         run: npx cap add android
 
-      - name: Synchroniser les fichiers web
+      - name: Générer les icônes et le splash Android
+        run: npx capacitor-assets generate --android
+
+      - name: Synchroniser les fichiers web et les ressources Android
         run: npx cap sync android
 
       - name: Construire l'APK
