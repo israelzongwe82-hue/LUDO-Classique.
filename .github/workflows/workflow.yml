@@ -26,13 +26,17 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Install dependencies
-        run: npm install
-
-      - name: Install Capacitor
+      - name: Create package.json
         run: |
-          npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/app
-          npx cap init LUDO com.israelzongwe.ludo --web-dir=www
+          npm init -y
+          npm pkg set name="ludo"
+          npm pkg set version="1.0.0"
+
+      - name: Install dependencies
+        run: npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/app
+
+      - name: Initialize Capacitor
+        run: npx cap init LUDO com.israelzongwe.ludo --web-dir=www
 
       - name: Copy web files
         run: |
@@ -41,7 +45,6 @@ jobs:
 
       - name: Add icon and splash
         run: |
-          mkdir -p www/assets
           cp icon.png www/icon.png
           cp splash.png www/splash.png
 
@@ -78,12 +81,18 @@ jobs:
         with:
           node-version: 22
 
-      - name: Create Electron package
+      - name: Create package.json
         run: |
           npm init -y
-          npm install electron electron-builder --save-dev
+          npm pkg set name="ludo"
+          npm pkg set version="1.0.0"
+          npm pkg set main="main.js"
 
-      - name: Create Electron main file
+      - name: Install Electron
+        run: npm install electron electron-builder --save-dev
+
+      - name: Create Electron main.js
+        shell: pwsh
         run: |
           @'
           const { app, BrowserWindow } = require('electron');
@@ -113,17 +122,16 @@ jobs:
             if (process.platform !== 'darwin') app.quit();
           });
           '@ | Set-Content main.js
-        shell: pwsh
 
       - name: Configure Windows package
-        run: |
-          node -e "const fs=require('fs');let p=require('./package.json');p.name='ludo';p.version='1.0.0';p.main='main.js';p.scripts={start:'electron .',build:'electron-builder --win'};p.build={appId:'com.israelzongwe.ludo',productName:'LUDO',directories:{output:'dist'},files:['main.js','index.html','icon.png','splash.png','package.json','node_modules/**/*'],win:{target:['nsis'],icon:'icon.ico'}};fs.writeFileSync('package.json',JSON.stringify(p,null,2));"
         shell: pwsh
+        run: |
+          node -e "const fs=require('fs');let p=require('./package.json');p.build={appId:'com.israelzongwe.ludo',productName:'LUDO',directories:{output:'dist'},files:['main.js','index.html','icon.png','splash.png','package.json','node_modules/**/*'],win:{target:['nsis'],icon:'icon.ico'}};p.scripts={start:'electron .',build:'electron-builder --win'};fs.writeFileSync('package.json',JSON.stringify(p,null,2));"
 
       - name: Build Windows EXE
         run: npx electron-builder --win
 
-      - name: Upload Windows App
+      - name: Upload Windows EXE
         uses: actions/upload-artifact@v4
         with:
           name: LUDO-Windows-EXE
