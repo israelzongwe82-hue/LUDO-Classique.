@@ -15,6 +15,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Verify project files
+        run: |
+          pwd
+          ls -la
+          test -f index.html
+          test -f icon.png
+          test -f splash.png
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -32,8 +40,9 @@ jobs:
           npm pkg set name="ludo"
           npm pkg set version="1.0.0"
 
-      - name: Install dependencies
-        run: npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/app
+      - name: Install Capacitor
+        run: |
+          npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/app
 
       - name: Initialize Capacitor
         run: npx cap init LUDO com.israelzongwe.ludo --web-dir=www
@@ -42,9 +51,6 @@ jobs:
         run: |
           mkdir -p www
           cp index.html www/index.html
-
-      - name: Add icon and splash
-        run: |
           cp icon.png www/icon.png
           cp splash.png www/splash.png
 
@@ -76,6 +82,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Verify project files
+        shell: pwsh
+        run: |
+          Get-Location
+          Get-ChildItem
+          if (!(Test-Path "index.html")) { throw "index.html introuvable à la racine" }
+          if (!(Test-Path "icon.png")) { throw "icon.png introuvable à la racine" }
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -91,7 +105,7 @@ jobs:
       - name: Install Electron
         run: npm install electron electron-builder --save-dev
 
-      - name: Create Electron main.js
+      - name: Create main.js
         shell: pwsh
         run: |
           @'
@@ -126,7 +140,7 @@ jobs:
       - name: Configure Windows package
         shell: pwsh
         run: |
-          node -e "const fs=require('fs');let p=require('./package.json');p.build={appId:'com.israelzongwe.ludo',productName:'LUDO',directories:{output:'dist'},files:['main.js','index.html','icon.png','splash.png','package.json','node_modules/**/*'],win:{target:['nsis'],icon:'icon.ico'}};p.scripts={start:'electron .',build:'electron-builder --win'};fs.writeFileSync('package.json',JSON.stringify(p,null,2));"
+          node -e "const fs=require('fs');let p=require('./package.json');p.build={appId:'com.israelzongwe.ludo',productName:'LUDO',directories:{output:'dist'},files:['main.js','index.html','icon.png','splash.png','package.json','node_modules/**/*'],win:{target:['nsis']}};p.scripts={start:'electron .',build:'electron-builder --win'};fs.writeFileSync('package.json',JSON.stringify(p,null,2));"
 
       - name: Build Windows EXE
         run: npx electron-builder --win
