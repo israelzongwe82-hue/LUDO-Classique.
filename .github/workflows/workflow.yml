@@ -26,37 +26,32 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Install Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Prepare project
-        run: |
-          mkdir -p www
-          cp LUDO_mode_5_minutes_points.html www/index.html
-          cp icon.png www/icon.png
-          cp splash.png www/splash.png
+      - name: Install dependencies
+        run: npm install
 
       - name: Install Capacitor
         run: |
-          npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/app
           npx cap init LUDO com.israelzongwe.ludo --web-dir=www
 
-      - name: Create Android project
+      - name: Copy web files
+        run: |
+          mkdir -p www
+          cp index.html www/index.html
+
+      - name: Add icon and splash
+        run: |
+          mkdir -p www/assets
+          cp icon.png www/icon.png
+          cp splash.png www/splash.png
+
+      - name: Configure Android
         run: |
           npx cap add android
           npx cap sync android
 
-      - name: Generate Android icon and splash
-        run: |
-          npm install @capacitor/assets --save-dev
-          mkdir -p assets
-          cp icon.png assets/icon.png
-          cp splash.png assets/splash.png
-          npx capacitor-assets generate --android
-
-      - name: Sync Android assets
-        run: npx cap sync android
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
 
       - name: Build APK
         run: |
@@ -77,35 +72,31 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-        with:
-          path: .
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
 
-      - name: Prepare Windows project
-        run: |
-          Copy-Item LUDO_mode_5_minutes_points.html index.html
-
-      - name: Install Electron
+      - name: Create Electron package
         run: |
           npm init -y
           npm install electron electron-builder --save-dev
 
       - name: Create Electron main file
         run: |
-          @"
+          @'
           const { app, BrowserWindow } = require('electron');
           const path = require('path');
 
           function createWindow() {
             const win = new BrowserWindow({
               width: 1000,
-              height: 900,
+              height: 800,
+              minWidth: 320,
+              minHeight: 500,
               title: 'LUDO',
-              icon: path.join(__dirname, 'icon.ico'),
+              icon: path.join(__dirname, 'icon.png'),
               autoHideMenuBar: true,
               webPreferences: {
                 nodeIntegration: false,
@@ -121,41 +112,18 @@ jobs:
           app.on('window-all-closed', () => {
             if (process.platform !== 'darwin') app.quit();
           });
-          "@ | Set-Content main.js
+          '@ | Set-Content main.js
+        shell: pwsh
 
-      - name: Configure Electron Builder
+      - name: Configure Windows package
         run: |
-          @"
-          {
-            "name": "ludo",
-            "version": "1.0.0",
-            "description": "Jeu LUDO",
-            "main": "main.js",
-            "scripts": {
-              "start": "electron .",
-              "build": "electron-builder --win"
-            },
-            "build": {
-              "appId": "com.israelzongwe.ludo",
-              "productName": "LUDO",
-              "win": {
-                "target": "nsis",
-                "icon": "icon.ico"
-              },
-              "files": [
-                "main.js",
-                "index.html",
-                "icon.png",
-                "splash.png"
-              ]
-            }
-          }
-          "@ | Set-Content package.json
+          node -e "const fs=require('fs');let p=require('./package.json');p.name='ludo';p.version='1.0.0';p.main='main.js';p.scripts={start:'electron .',build:'electron-builder --win'};p.build={appId:'com.israelzongwe.ludo',productName:'LUDO',directories:{output:'dist'},files:['main.js','index.html','icon.png','splash.png','package.json','node_modules/**/*'],win:{target:['nsis'],icon:'icon.ico'}};fs.writeFileSync('package.json',JSON.stringify(p,null,2));"
+        shell: pwsh
 
       - name: Build Windows EXE
         run: npx electron-builder --win
 
-      - name: Upload Windows EXE
+      - name: Upload Windows App
         uses: actions/upload-artifact@v4
         with:
           name: LUDO-Windows-EXE
